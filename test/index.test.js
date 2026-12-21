@@ -13,6 +13,8 @@ import {
   correctedSodiumForGlucose,
   idealBodyWeightDevine,
   weightBasedDose,
+  estimatedAverageGlucose,
+  qsofaScore,
 } from "../src/index.js";
 
 // Reference values below were calculated by hand from the published
@@ -137,4 +139,46 @@ test("weightBasedDose applies ceiling and reports capping", () => {
     uncappedDose: 20,
   });
   assert.throws(() => weightBasedDose({ weightKg: -1, dosePerKg: 15 }), RangeError);
+});
+
+test("estimatedAverageGlucose (ADAG): HbA1c 7% = 154.2 mg/dL, 6% = 125.5, 8% = 182.9", () => {
+  // Hand-calculated: 28.7*7-46.7=154.2; 28.7*6-46.7=125.5; 28.7*8-46.7=182.9.
+  // Matches the ADA eAG table (7% -> 154 mg/dL).
+  close(estimatedAverageGlucose(7), 154.2, 0.0001);
+  close(estimatedAverageGlucose(6), 125.5, 0.0001);
+  close(estimatedAverageGlucose(8), 182.9, 0.0001);
+  // 53 mmol/mol (IFCC) must be rejected, not read as 53%
+  assert.throws(() => estimatedAverageGlucose(53), RangeError);
+  assert.throws(() => estimatedAverageGlucose(2), RangeError);
+  assert.throws(() => estimatedAverageGlucose("7"), TypeError);
+});
+
+test("qsofaScore (Sepsis-3): thresholds RR>=22, GCS<15, SBP<=100", () => {
+  // Hand-scored from Singer et al. JAMA 2016 criteria.
+  assert.deepEqual(
+    qsofaScore({ respiratoryRatePerMin: 16, glasgowComaScale: 15, systolicBpMmHg: 120 }),
+    { score: 0, points: { respiratoryRate: 0, mentation: 0, systolicBp: 0 } }
+  );
+  // Exactly at each threshold counts: RR 22, SBP 100; GCS 14 is altered.
+  assert.deepEqual(
+    qsofaScore({ respiratoryRatePerMin: 22, glasgowComaScale: 14, systolicBpMmHg: 100 }),
+    { score: 3, points: { respiratoryRate: 1, mentation: 1, systolicBp: 1 } }
+  );
+  // Just inside normal: RR 21, SBP 101 -> only mentation point.
+  assert.equal(
+    qsofaScore({ respiratoryRatePerMin: 21, glasgowComaScale: 13, systolicBpMmHg: 101 }).score,
+    1
+  );
+  assert.throws(
+    () => qsofaScore({ respiratoryRatePerMin: 20, glasgowComaScale: 16, systolicBpMmHg: 120 }),
+    RangeError
+  );
+  assert.throws(
+    () => qsofaScore({ respiratoryRatePerMin: 20, glasgowComaScale: 14.5, systolicBpMmHg: 120 }),
+    RangeError
+  );
+  assert.throws(
+    () => qsofaScore({ respiratoryRatePerMin: "20", glasgowComaScale: 15, systolicBpMmHg: 120 }),
+    TypeError
+  );
 });

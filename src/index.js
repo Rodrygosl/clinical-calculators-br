@@ -246,3 +246,58 @@ export function weightBasedDose({ weightKg, dosePerKg, maxDose }) {
   const capped = uncappedDose > maxDose;
   return { dose: capped ? maxDose : uncappedDose, capped, uncappedDose };
 }
+
+/**
+ * Estimated average glucose (eAG) from HbA1c, mg/dL.
+ * eAG = 28.7 * HbA1c[%] - 46.7.
+ * Source: Nathan DM et al. (ADAG study). Diabetes Care. 2008;31:1473-1478.
+ * HbA1c must be in NGSP percent; IFCC mmol/mol values are rejected with a
+ * hint instead of silently producing a wrong glucose. eAG is a population
+ * average over ~3 months, not a substitute for glucose monitoring, and is
+ * unreliable when red-cell turnover is altered (anemia, transfusion,
+ * hemoglobin variants, pregnancy).
+ */
+export function estimatedAverageGlucose(hba1cPercent) {
+  requirePositive("hba1cPercent", hba1cPercent);
+  if (hba1cPercent > 20) {
+    throw new RangeError(
+      `hba1cPercent looks like IFCC mmol/mol, not NGSP percent (received ${hba1cPercent}). Convert to percent first.`
+    );
+  }
+  if (hba1cPercent < 3) {
+    throw new RangeError(`hba1cPercent looks implausible (< 3%), received: ${hba1cPercent}`);
+  }
+  return 28.7 * hba1cPercent - 46.7;
+}
+
+/**
+ * qSOFA score (quick Sequential Organ Failure Assessment), 0-3 points.
+ * One point each: respiratory rate >= 22/min, altered mentation
+ * (Glasgow Coma Scale < 15), systolic blood pressure <= 100 mmHg.
+ * Source: Singer M et al. (Sepsis-3). JAMA. 2016;315(8):801-810.
+ * A score >= 2 in suspected infection flags higher risk of poor outcome
+ * and should prompt further assessment; qSOFA is a prompt, not a
+ * diagnosis, and must not delay resuscitation or replace SOFA/clinical
+ * judgment. Adults only (not validated in children/pregnancy).
+ * Returns { score, points: { respiratoryRate, mentation, systolicBp } }.
+ */
+export function qsofaScore({ respiratoryRatePerMin, glasgowComaScale, systolicBpMmHg }) {
+  requirePositive("respiratoryRatePerMin", respiratoryRatePerMin);
+  if (respiratoryRatePerMin > 80) {
+    throw new RangeError(`respiratoryRatePerMin looks implausible (> 80), received: ${respiratoryRatePerMin}`);
+  }
+  requireFinite("glasgowComaScale", glasgowComaScale);
+  if (!Number.isInteger(glasgowComaScale) || glasgowComaScale < 3 || glasgowComaScale > 15) {
+    throw new RangeError(`glasgowComaScale must be an integer from 3 to 15, received: ${glasgowComaScale}`);
+  }
+  requirePositive("systolicBpMmHg", systolicBpMmHg);
+  if (systolicBpMmHg > 300) {
+    throw new RangeError(`systolicBpMmHg looks implausible (> 300), received: ${systolicBpMmHg}`);
+  }
+  const points = {
+    respiratoryRate: respiratoryRatePerMin >= 22 ? 1 : 0,
+    mentation: glasgowComaScale < 15 ? 1 : 0,
+    systolicBp: systolicBpMmHg <= 100 ? 1 : 0,
+  };
+  return { score: points.respiratoryRate + points.mentation + points.systolicBp, points };
+}
