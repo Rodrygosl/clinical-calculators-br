@@ -86,6 +86,7 @@ bmi(70, 175); // RangeError: heightM looks like centimeters, not meters
 | `weightBasedDose({weightKg, dosePerKg, maxDose?})` | `{ dose, capped, uncappedDose }` | arithmetic with ceiling; prescriber chooses parameters from the drug label |
 | `estimatedAverageGlucose(hba1cPercent)` | mg/dL | Nathan et al. (ADAG), Diabetes Care 2008 |
 | `qsofaScore({respiratoryRatePerMin, glasgowComaScale, systolicBpMmHg})` | 0–3 points + per-criterion breakdown | Singer et al. (Sepsis-3), JAMA 2016 |
+| `albuminCorrectedAnionGap({sodiumMeqL, chlorideMeqL, bicarbonateMeqL, albuminGdl})` | mEq/L | Figge et al., J Lab Clin Med 1998 |
 
 ### Limitations / Limitações
 

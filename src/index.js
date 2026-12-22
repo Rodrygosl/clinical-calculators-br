@@ -301,3 +301,26 @@ export function qsofaScore({ respiratoryRatePerMin, glasgowComaScale, systolicBp
   };
   return { score: points.respiratoryRate + points.mentation + points.systolicBp, points };
 }
+
+/**
+ * Albumin-corrected anion gap, mEq/L.
+ * AGcorr = AG + 2.5 * (4.0 - albumin[g/dL]), where AG is the standard
+ * gap without potassium: Na - (Cl + HCO3).
+ * Source: Figge J et al. J Lab Clin Med. 1998;131(1):73-76.
+ * Albumin is the main unmeasured anion, so hypoalbuminemia lowers the
+ * gap and can mask a high-anion-gap acidosis; the correction estimates
+ * the gap at a normal albumin of 4.0 g/dL. Albumin must be in g/dL —
+ * values that look like g/L (> 8) are rejected with a hint instead of
+ * silently producing a wrong gap. Compare against your laboratory's
+ * reference range for the uncorrected (no-potassium) gap.
+ */
+export function albuminCorrectedAnionGap({ sodiumMeqL, chlorideMeqL, bicarbonateMeqL, albuminGdl }) {
+  requirePositive("albuminGdl", albuminGdl);
+  if (albuminGdl > 8) {
+    throw new RangeError(
+      `albuminGdl looks like g/L, not g/dL (received ${albuminGdl}). Divide by 10 first.`
+    );
+  }
+  const gap = anionGap({ sodiumMeqL, chlorideMeqL, bicarbonateMeqL });
+  return gap + 2.5 * (4.0 - albuminGdl);
+}

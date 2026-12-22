@@ -15,6 +15,7 @@ import {
   weightBasedDose,
   estimatedAverageGlucose,
   qsofaScore,
+  albuminCorrectedAnionGap,
 } from "../src/index.js";
 
 // Reference values below were calculated by hand from the published
@@ -179,6 +180,42 @@ test("qsofaScore (Sepsis-3): thresholds RR>=22, GCS<15, SBP<=100", () => {
   );
   assert.throws(
     () => qsofaScore({ respiratoryRatePerMin: "20", glasgowComaScale: 15, systolicBpMmHg: 120 }),
+    TypeError
+  );
+});
+
+test("albuminCorrectedAnionGap (Figge): normal albumin leaves gap unchanged", () => {
+  // AG = 140 - (104 + 24) = 12; albumin 4.0 -> correction 0.
+  close(
+    albuminCorrectedAnionGap({ sodiumMeqL: 140, chlorideMeqL: 104, bicarbonateMeqL: 24, albuminGdl: 4.0 }),
+    12, 0.0001
+  );
+});
+
+test("albuminCorrectedAnionGap: hypoalbuminemia unmasks a higher gap", () => {
+  // AG = 12 as above; albumin 2.0 -> +2.5 * 2.0 = +5 -> 17.
+  close(
+    albuminCorrectedAnionGap({ sodiumMeqL: 140, chlorideMeqL: 104, bicarbonateMeqL: 24, albuminGdl: 2.0 }),
+    17, 0.0001
+  );
+  // Albumin 3.0 -> +2.5 -> 14.5.
+  close(
+    albuminCorrectedAnionGap({ sodiumMeqL: 140, chlorideMeqL: 104, bicarbonateMeqL: 24, albuminGdl: 3.0 }),
+    14.5, 0.0001
+  );
+});
+
+test("albuminCorrectedAnionGap rejects albumin in g/L and invalid input", () => {
+  assert.throws(
+    () => albuminCorrectedAnionGap({ sodiumMeqL: 140, chlorideMeqL: 104, bicarbonateMeqL: 24, albuminGdl: 40 }),
+    RangeError
+  );
+  assert.throws(
+    () => albuminCorrectedAnionGap({ sodiumMeqL: 140, chlorideMeqL: 104, bicarbonateMeqL: 24, albuminGdl: 0 }),
+    RangeError
+  );
+  assert.throws(
+    () => albuminCorrectedAnionGap({ sodiumMeqL: "140", chlorideMeqL: 104, bicarbonateMeqL: 24, albuminGdl: 4.0 }),
     TypeError
   );
 });
